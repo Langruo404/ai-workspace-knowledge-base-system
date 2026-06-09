@@ -1,0 +1,17 @@
+.env
+.env.*
+data/
+uploads/
+logs/
+backups/
+node_modules/
+dist/
+.VSCodeCounter/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+*.zip
+*.bak
+.DS_Store
