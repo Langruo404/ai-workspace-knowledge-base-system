@@ -1,93 +1,105 @@
-# Public Release Notes
+# 公开版本说明（Public Release Notes）
 
-## Release Strategy
+本文说明为什么当前仓库采用 docs-first 策略，以及公开内容与私有参考项目之间的边界。
 
-This repository uses a docs-first release strategy. It was created as a new public repository rather than publishing or rewriting the private application's Git history.
+## 公开策略（Release Strategy）
 
-The goal is to present the engineering work accurately while preserving strict boundaries around private runtime data and product context.
+本仓库是单独创建的干净公开仓库，没有公开或重写原始私有项目的 Git 历史。
 
-## Included
+目标是在准确展示工程能力的同时，隔离：
 
-- architecture descriptions;
-- retrieval and memory design;
-- implementation-status boundaries;
-- abstracted private module paths as evidence;
-- synthetic examples using Project Alpha, Example User, and Example Memory;
-- roadmap items for a future minimal public demo.
+- 私有运行时数据；
+- 原始产品语境；
+- Provider 配置；
+- 历史提交中可能残留的敏感信息。
 
-## Excluded
+## 当前包含内容（Included）
 
-- the original private source repository;
-- original commits, branches, authorship metadata, and Git history;
-- environment files and credentials;
-- SQLite databases and vector tables containing runtime records;
-- uploaded files, logs, backups, exports, and generated artifacts;
-- real conversations, profiles, summaries, and memory records;
-- original frontend branding and private UI text;
-- private provider endpoints or external service addresses.
+- 系统架构说明；
+- 混合检索链路；
+- M1/M2/M3 分层记忆；
+- `source_msg_ids` 证据回溯；
+- Provider Gateway / Adapter 边界；
+- Tool Runtime Prototype 的设计与限制；
+- 经过抽象的模块路径证据；
+- Project Alpha、Example User、Example Memory 等合成示例。
 
-## Why Not Rewrite the Original History
+## 明确排除内容（Excluded）
 
-Removing sensitive files from the latest commit is not enough. Earlier commits can retain:
+- 原始私有源码仓库；
+- 原始 Commit、Branch 和 Git History；
+- `.env`、Credential 和 Provider Secret；
+- SQLite 数据库与 Vector Runtime Records；
+- Upload、Log、Backup、Export 和 Generated Artifact；
+- 真实用户内容和运行时记忆；
+- 原始品牌前端和私有 UI 文案；
+- 私有 Provider Endpoint 或外部服务地址。
 
-- deleted data;
-- previous configuration;
-- private terminology;
-- old UI content;
-- local paths;
-- historical exports.
+## 为什么不清理原历史后公开（Why a Clean Repository）
 
-A clean repository makes the public boundary explicit and auditable.
+只删除当前版本中的敏感文件并不充分。旧 Commit 仍可能包含：
 
-## Claim Policy
+- 已删除数据；
+- 旧配置；
+- 本地绝对路径；
+- 历史导出；
+- 已替换的 UI 与产品文案。
 
-The documentation distinguishes three categories:
+新建公开仓库可以让公开边界更明确，也更容易审计。
 
-### Implemented in the private reference application
+## 能力声明规则（Claim Policy）
 
-- SQLite FTS5 retrieval;
-- embedding generation and `sqlite-vec` search;
-- RRF hybrid fusion;
-- M1/M2/M3 memory assembly;
-- structured summaries;
-- evidence lookup through `source_msg_ids`;
-- provider gateway and adapters.
+### 私有参考应用已实现
 
-### Prototype or architecture exploration
+- SQLite FTS5 Retrieval；
+- Embedding Generation 与 `sqlite-vec` Search；
+- RRF Hybrid Recall；
+- M1/M2/M3 Layered Memory；
+- Structured Summaries；
+- `source_msg_ids` Evidence Traceability；
+- Provider Gateway / Adapter。
 
-- provider-neutral tool registry;
-- argument and policy validation;
-- confirmation, timeout, and audit lifecycle.
+### 原型或架构探索
 
-### Not implemented as a completed capability
+- Provider-neutral Tool Registry；
+- Argument / Policy Validation；
+- Confirmation、Timeout 与 Audit Lifecycle。
 
-- independent model-based reranking;
-- production MCP server;
-- external MCP integration;
-- complete business tool-calling loop;
-- production multi-user deployment.
+### 未作为完整能力实现
 
-## Synthetic Data Policy
+- 独立模型 Reranker；
+- 真实 MCP Server；
+- External MCP Integration；
+- 完整业务工具调用闭环；
+- 可直接运行的公开 Demo 数据。
 
-Documentation examples use only synthetic names:
+本仓库不声明生产级多用户部署能力。
 
-- Project Alpha;
-- Example User;
-- Example Memory;
-- example model and provider identifiers.
+## 合成数据策略（Synthetic Data Policy）
 
-No example is copied from a real conversation, profile, memory record, or uploaded file.
+文档示例仅使用：
 
-## Future Source Release
+- Project Alpha；
+- Example User；
+- Example Memory；
+- Example Model / Provider ID。
 
-A later release may include a small runnable demo, but it should be developed specifically for public use with:
+示例不来自真实会话、Profile、Memory Record 或 Uploaded File。
 
-- synthetic seed data;
-- documented environment placeholders;
-- no inherited Git history;
-- automated tests;
-- a reviewed dependency and license inventory;
-- privacy-oriented logging defaults;
-- a reproducible local setup.
+## 后续源码发布条件（Future Source Release）
 
-Until those requirements are met, this repository remains intentionally docs-first.
+未来可以增加最小可运行 Demo，但应重新为公开用途构建，并满足：
+
+- 只使用合成 Seed Data；
+- 环境变量只有占位示例；
+- 不继承私有 Git 历史；
+- 包含自动化测试；
+- 完成依赖和 License 清单；
+- 默认采用隐私友好的日志策略；
+- 提供可复现的本地运行步骤。
+
+在这些条件满足前，仓库保持 docs-first。
+
+## English Summary
+
+This repository is a clean, docs-first public release. It documents verified architecture and implementation boundaries while excluding the private repository, Git history, runtime data, original frontend, credentials, and user content.

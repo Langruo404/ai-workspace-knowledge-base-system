@@ -1,165 +1,154 @@
-# System Architecture
+# 系统架构（System Architecture）
 
-## Scope
+本文说明本地 AI 知识工作台中前端、后端模块、SQLite、Memory Service 与模型 Provider 的关系。重点是系统边界和数据流，不涉及私有 UI 或运行时数据。
 
-The system is a local AI knowledge workspace with five main responsibilities:
+## 系统范围（Scope）
 
-1. serve a browser-based workspace;
-2. persist sessions, messages, summaries, and configuration;
-3. assemble model context;
-4. retrieve long-term memory;
-5. route model calls through provider-specific adapters.
+系统承担五类职责：
 
-This public document describes the boundaries without publishing the private frontend or runtime data.
+1. 提供浏览器工作台；
+2. 保存会话、消息、摘要和配置；
+3. 装配模型所需上下文；
+4. 检索长期记忆并回溯证据；
+5. 通过 Provider Adapter 调用不同模型 API。
 
-## Component Map
+## 组件关系（Component Map）
 
 ```text
-public workspace
+Browser Workspace
       |
       v
-Express application
+Express Application
       |
-      +--> chat routes ------> chat services ------> provider gateway
+      +--> Chat Routes ------> Chat Services ------> Provider Gateway
       |                              |                     |
-      |                              |                     +--> local adapter
-      |                              |                     +--> OpenAI-compatible adapter
-      |                              |                     +--> native API adapter
+      |                              |                     +--> Local Adapter
+      |                              |                     +--> OpenAI-compatible Adapter
+      |                              |                     +--> Native API Adapter
       |                              |
-      |                              +--> context assembler
-      |                              +--> prompt composer
-      |                              +--> session storage
+      |                              +--> Context Assembler
+      |                              +--> Prompt Composer
+      |                              +--> Session Storage
       |
-      +--> memory routes ----> memory service
+      +--> Memory Routes ----> Memory Service
       |                              |
-      |                              +--> summarizer
-      |                              +--> layered context builder
-      |                              +--> hybrid recall
-      |                              +--> formatter
+      |                              +--> Summarizer
+      |                              +--> Layered Memory Builder
+      |                              +--> Hybrid Recall
+      |                              +--> Formatter
       |
-      +--> profile routes ---> profile services and read models
-                                     |
-                                     +--> scoped profile metadata
-                                     +--> reviewed profile entries
+      +--> Profile Routes ---> Profile Services / Read Models
 
 SQLite
-  +--> sessions and messages
+  +--> sessions / messages
   +--> structured memories
   +--> FTS5 virtual tables
-  +--> vector virtual table
-  +--> provider/model metadata
+  +--> sqlite-vec virtual table
+  +--> provider / model metadata
 ```
 
-## Backend Modules
+## 后端模块（Backend Modules）
 
-### Chat module
+### Chat 模块
 
-The chat module coordinates a request without owning every implementation detail. Its responsibilities include:
+Chat 模块负责主流程编排：
 
-- resolving session configuration;
-- selecting the effective provider and model;
-- requesting profile and memory context;
-- assembling message history and attachments;
-- calling the AI service;
-- persisting the user/assistant exchange;
-- starting non-blocking post-chat tasks.
+- 读取会话配置；
+- 解析当前 Provider 与 Model；
+- 请求 Profile 和 Memory 上下文；
+- 装配历史消息与附件；
+- 调用 AI Service；
+- 保存本轮消息；
+- 触发非阻塞的摘要等后续任务。
 
-HTTP route handlers delegate storage and formatting work to service modules where possible.
+Route 负责 HTTP 输入输出，Service 和 Storage 承担可复用逻辑。当前主 Route 仍保留一定编排职责，这是后续可继续收敛的边界。
 
-### Memory module
+### Memory 模块
 
-The memory module owns:
-
-- structured summary creation;
-- persistence of memory records;
-- FTS retrieval;
-- semantic retrieval;
-- RRF fusion;
-- source-message lookup;
-- M1/M2/M3 context formatting.
-
-Keeping these operations together makes the lifecycle visible:
+Memory 模块覆盖完整记忆生命周期：
 
 ```text
-messages -> summary -> memory record -> embedding -> retrieval -> evidence lookup
+messages
+  -> structured summary
+  -> memory record
+  -> embedding
+  -> hybrid retrieval
+  -> source evidence lookup
+  -> context block
 ```
 
-### Profile module
+模块内部进一步区分摘要、持久化、召回、格式化和三层记忆装配。
 
-Profile information is treated as a separate context source from memory. This distinction matters:
+### Profile 模块
 
-- profile data represents selected, relatively stable context;
-- memory data represents conversation-derived history;
-- session instructions apply only to one workspace session.
+Profile 与 Memory 是不同上下文来源：
 
-The private implementation contains both compatibility storage and newer scoped read models. The public architecture treats them generically as profile metadata and reviewed profile entries.
+- Profile 表示经过选择、相对稳定的配置或用户信息；
+- Memory 表示从历史会话中形成的摘要与证据；
+- Session Prompt 只影响当前会话。
 
-## Frontend Workspace
+这种分离可以避免把所有上下文都写入同一个全局 Prompt。
 
-The private frontend provides:
+## 前端工作台（Frontend Workspace）
 
-- session creation and navigation;
-- model selection;
-- context and temperature controls;
-- attachment handling;
-- memory status and manual summarization;
-- profile selection and visibility metadata.
+私有参考应用中的浏览器工作台支持：
 
-The original frontend is excluded from this repository because the first public release focuses on architecture rather than product branding or private UI context.
+- 会话创建与切换；
+- 模型选择；
+- 上下文长度与 Temperature 配置；
+- 附件管理；
+- 记忆状态与手动摘要；
+- Profile 选择和可见性元数据。
 
-## Database Boundary
+当前公开仓库不包含原始前端，只保留架构说明。
 
-SQLite is the local system of record. Logical groups include:
+## 数据库边界（Database Boundary）
 
-- sessions and messages;
-- memory summaries and source-message references;
-- FTS5 indexes;
-- vector embeddings;
-- provider/model configuration;
-- profile metadata.
+SQLite 是本地数据源，逻辑上包括：
 
-Runtime database files are not source code and are never part of the public repository.
+- sessions 与 messages；
+- structured memories 与 `source_msg_ids`；
+- FTS5 索引；
+- vector embeddings；
+- Provider / Model 配置；
+- Profile 元数据。
 
-## Context Assembly
+数据库文件属于运行时数据，不属于公开源码。
 
-The final model request combines independently produced blocks:
+## 上下文装配（Context Assembly）
+
+最终请求由多个独立块组成：
 
 ```text
 selected profile context
         +
 session-specific instruction
         +
-M1/M2/M3 memory context
+M1 / M2 / M3 memory context
         +
 bounded message history
         +
 current user input
 ```
 
-The separation allows memory to be disabled for controlled tests without disabling normal message persistence.
+分块设计使系统可以单独关闭记忆注入进行对照测试，而不必停止普通消息保存。
 
-## Provider Boundary
+## Provider 边界（Provider Boundary）
 
-The provider gateway prevents the main chat workflow from depending directly on one vendor payload. It resolves:
+Provider Gateway 负责解析 Provider、Model、Adapter 和 Transport。Adapter 只处理具体协议的请求构造与响应解析，业务层消费统一结果。
 
-- provider;
-- model;
-- adapter kind;
-- transport;
-- response parser.
+这样可以将模型供应商差异限制在明确边界内，降低切换模型或增加新协议时对主聊天流程的影响。
 
-Adapters own provider-specific request and response formats. Application services consume a normalized completion result.
+## 实现证据（Reference Evidence）
 
-## Evidence Paths
+- 数据库初始化：`server/core/bootstrap.js`
+- 向量基础设施：`server/core/vectorDb.js`
+- 模型调用：`server/core/aiService.js`
+- Chat 编排：`server/modules/chat/routes/chat.js`
+- 上下文装配：`server/modules/chat/services/contextAssembler.js`
+- Memory 生命周期：`server/modules/memory/`
+- Provider 抽象：`server/modules/chat/gateway/`
 
-The architecture claims map to these private reference modules:
+## English Summary
 
-- database setup: `server/core/bootstrap.js`
-- vector infrastructure: `server/core/vectorDb.js`
-- model invocation: `server/core/aiService.js`
-- chat orchestration: `server/modules/chat/routes/chat.js`
-- context assembly: `server/modules/chat/services/contextAssembler.js`
-- memory lifecycle: `server/modules/memory/`
-- provider abstraction: `server/modules/chat/gateway/`
-
-These paths are evidence references only. Their private source is not distributed here.
+The system separates HTTP handling, chat orchestration, memory lifecycle, SQLite storage, context assembly, and provider-specific model protocols. The public repository documents these boundaries without releasing the private frontend, source history, or runtime data.

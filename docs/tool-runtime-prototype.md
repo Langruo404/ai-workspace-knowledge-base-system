@@ -1,74 +1,76 @@
-# Tool Registry and Runtime Prototype
+# 工具注册与运行时原型（Tool Registry and Runtime Prototype）
 
-## Status
+本文说明一个 provider-agnostic 工具运行时原型。它用于探索工具定义、参数校验、安全策略和执行生命周期，不是完整业务能力。
 
-This component is a **prototype and architecture exploration**.
+## 状态声明（Status）
 
-It is not:
+该组件是 **prototype / architecture exploration**。
 
-- a production MCP server;
-- an external MCP integration;
-- a complete model-to-business-tool execution loop;
-- evidence that real workspace actions are currently exposed to models.
+它不是：
 
-## Design Goal
+- 真实或生产可用的 MCP Server；
+- 外部 MCP 集成；
+- 完整的模型到业务工具调用闭环；
+- 已向模型开放的真实工作台操作集合。
 
-The prototype explores how provider-neutral tool definitions and execution policies could sit between model adapters and application services.
+## 设计目标（Design Goal）
 
 ```text
-normalized tool call
+Normalized Tool Call
         |
         v
-tool registry lookup
+Tool Registry Lookup
         |
         v
-argument validation
+Argument Validation
         |
         v
-exposure and safety checks
+Exposure / Safety Checks
         |
         v
-optional user confirmation
+Optional User Confirmation
         |
         v
-executor lookup
+Executor Lookup
         |
         v
-bounded execution
+Bounded Execution
         |
         v
-normalized result + audit metadata
+Normalized Result + Audit Metadata
 ```
 
-## Tool Registry
+目标是把模型调用格式、权限判断与实际执行函数分开。
 
-A tool definition includes:
+## 工具注册（Tool Registry）
 
-- stable provider-neutral name;
-- description;
-- input schema;
-- optional output schema;
-- safety policy;
-- exposure policy;
-- optional executor reference;
-- non-secret metadata.
+Tool Definition 包含：
 
-Definitions are validated before registration. Fields that could leak raw provider state, secrets, or executable functions are rejected from the declarative definition.
+- 稳定的 Provider-neutral Name；
+- Description；
+- Input Schema；
+- 可选 Output Schema；
+- Safety Policy；
+- Exposure Policy；
+- 可选 Executor Reference；
+- 不含 Secret 的 Metadata。
 
-## Argument Validation
+注册前会验证字段结构，并拒绝将执行函数、Secret 或 Raw Provider State 混入声明式定义。
 
-The runtime accepts normalized calls and validates:
+## 参数校验（Argument Validation）
 
-- call ID;
-- tool name;
-- argument object shape;
-- required fields;
-- allowed properties;
-- basic property types.
+Runtime 校验：
 
-This is intentionally smaller than full JSON Schema support.
+- Call ID；
+- Tool Name；
+- Arguments 是否为对象；
+- Required Fields；
+- Additional Properties；
+- 基础字段类型。
 
-Synthetic example:
+这是简化的 JSON-schema-like 校验，不等同于完整 JSON Schema 实现。
+
+合成示例：
 
 ```json
 {
@@ -80,80 +82,82 @@ Synthetic example:
 }
 ```
 
-## Exposure Policy
+## 暴露策略（Exposure Policy）
 
-Definitions can be restricted by:
+Tool 可以按以下范围限制：
 
-- provider allowlist;
-- model allowlist;
-- mode allowlist;
-- enabled/disabled state;
-- default visibility.
+- Provider Allowlist；
+- Model Allowlist；
+- Mode Allowlist；
+- Enabled State；
+- Default Visibility。
 
-Exposure metadata is separate from the final permission decision.
+暴露策略只描述工具在什么上下文可见，不替代最终权限判断。
 
-## Safety Policy
+## 安全策略（Safety Policy）
 
-The prototype represents:
+原型包含：
 
-- `low`, `medium`, or `high` risk;
-- whether a tool affects the physical/external world;
-- whether confirmation is required;
-- whether dry-run behavior is supported;
-- allowed effect categories.
+- `low` / `medium` / `high` 风险等级；
+- 是否影响外部或物理世界；
+- 是否需要用户确认；
+- 是否支持 Dry Run；
+- Allowed Effects。
 
-High-risk or external-effect tools are expected to require explicit confirmation.
+高风险或外部影响操作应要求明确确认。
 
-## Confirmation
+## 用户确认（Confirmation）
 
-The runtime can call an injected confirmation resolver. A call may end as:
+Runtime 可调用注入的 Confirmation Resolver。调用结果可能是：
 
-- approved and executed;
-- denied;
-- waiting for confirmation;
-- rejected by policy.
+- Approved and executed；
+- Denied；
+- Confirmation required；
+- Rejected by policy。
 
-This keeps user consent in the execution lifecycle instead of relying on prompt wording.
+用户同意是执行生命周期的一部分，而不是仅依赖 Prompt 提醒。
 
-## Executor Separation
+## Executor 分离（Executor Separation）
 
-Tool definitions and executable functions live in separate registries:
+- Tool Registry 存储声明式定义；
+- Executor Registry 存储实际函数；
+- Runtime 在完成校验、策略判断和确认后连接两者。
 
-- the definition registry describes what a tool is;
-- the executor registry stores the actual function;
-- the runtime connects them only after validation and policy checks.
+这样可避免执行能力和 Secret 直接进入模型可见的工具 Schema。
 
-This reduces the chance of executable behavior or secrets entering model-facing schemas.
+## 超时与审计（Timeout and Audit Metadata）
 
-## Timeout and Audit Metadata
+执行过程支持 Timeout，并返回有界信息：
 
-Execution is wrapped with a configurable timeout. Results include bounded metadata such as:
+- Tool Call ID 与 Tool Name；
+- Status；
+- Started / Completed Timestamp；
+- 可选 Provider Call Reference；
+- Arguments Summary；
+- Normalized Error Code。
 
-- tool call ID and tool name;
-- status;
-- start and completion timestamps;
-- provider/tool call references when available;
-- summarized arguments;
-- normalized error codes.
+Raw Provider Reasoning State 被排除在 Tool Result 之外。
 
-Raw provider reasoning state is explicitly excluded from tool results.
+## 尚未接入（Missing Integration）
 
-## Missing Integration
+当前没有：
 
-The prototype does not yet include:
+- 面向公开项目的真实业务工具；
+- Provider-specific Function Schema 转换；
+- Chat 主链中的 Model Tool-call Parsing；
+- Tool Result 回送模型的迭代循环；
+- 持久化 Tool-call Record；
+- MCP Transport 或 MCP Server Lifecycle。
 
-- real business tools registered for the public project;
-- provider-specific function schema conversion;
-- model tool-call parsing in the main chat path;
-- iterative tool-result replay to the model;
-- durable tool-call records;
-- an MCP transport or MCP server lifecycle.
+这些属于 Roadmap，不是当前已实现声明。
 
-These are roadmap items, not current claims.
+## 实现证据（Reference Evidence）
 
-## Reference Evidence
+- Tool Definition：`server/modules/chat/tools/toolRegistry.js`
+- Executor Registry：`server/modules/chat/tools/toolExecutorRegistry.js`
+- Runtime Lifecycle：`server/modules/chat/tools/toolRuntime.js`
+- Prototype Checks：`scripts/check-tool-registry.js`、`scripts/check-tool-runtime.js`
 
-- definitions: `server/modules/chat/tools/toolRegistry.js`
-- executor registry: `server/modules/chat/tools/toolExecutorRegistry.js`
-- validation and execution lifecycle: `server/modules/chat/tools/toolRuntime.js`
-- prototype checks: `scripts/check-tool-registry.js`, `scripts/check-tool-runtime.js`
+## English Summary
+
+This prototype explores provider-neutral tool registration, argument validation, exposure policies, risk controls, confirmation, timeout, and audit metadata. It is not an MCP server and is not a complete model-to-business-tool execution loop.
